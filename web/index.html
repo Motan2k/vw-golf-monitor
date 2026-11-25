@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor Motor Golf</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="title">Monitor motor</div>
+    <div class="sub">VW Golf VI · 1.6 TDI CR · CAYC</div>
+  </div>
+  <div class="conn" id="conn"><span class="dot"></span><span id="connText">Neconectat</span></div>
+  <div class="actions">
+    <button id="btnRec" class="btn" title="Înregistrează toate valorile într-un fișier CSV">● Înregistrează</button>
+    <button id="btnConn" class="btn primary">Conexiune</button>
+  </div>
+</header>
+
+<main>
+  <section class="summary" id="summary">
+    <div class="verdict" id="verdict">
+      <div class="v-icon" id="vIcon">…</div>
+      <div>
+        <div class="v-title" id="vTitle">Aștept date</div>
+        <div class="v-sub" id="vSub">Alege o sursă de date din „Conexiune”.</div>
+      </div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="alerts" id="alerts"></div>
+  </section>
+
+  <nav class="tabs" id="tabs"></nav>
+  <div id="groups"></div>
+
+  <section class="group" id="extrasBox" hidden>
+    <h2>Alte valori din log (nerecunoscute automat)</h2>
+    <p class="muted">Dacă o valoare de aici corespunde unui parametru din panou, asociaz-o din listă – se ține minte.</p>
+    <div class="extras" id="extras"></div>
+  </section>
+
+  <section class="group" id="dtcBox" hidden>
+    <h2>Coduri de eroare (OBD)</h2>
+    <div id="dtcs"></div>
+    <button class="btn" id="btnDtc">Citește din nou</button>
+  </section>
+</main>
+
+<!-- Panou conexiune -->
+<aside class="drawer" id="drawer" hidden>
+  <div class="drawer-in">
+    <div class="drawer-head"><h2>Conexiune</h2><button class="x" id="closeDrawer" aria-label="Închide">✕</button></div>
+
+    <label class="opt"><input type="radio" name="src" value="vcds"> <b>Cablu VCDS – log live</b>
+      <span>Recomandat pentru cablul tău. Aplicația citește în timp real fișierul pe care VCDS îl scrie când apeși „Log”.</span></label>
+    <div class="sub-opt" data-for="vcds">
+      <label>Folder log VCDS <input id="vcdsDir" type="text" placeholder="auto"></label>
+      <ol class="steps">
+        <li>Deschide VCDS → <b>Selectare</b> → <b>01 – Electronică motor</b></li>
+        <li><b>Valori măsurate avansate</b> (Advanced Measuring Values)</li>
+        <li>Bifează valorile dorite (vezi lista din README)</li>
+        <li>Apasă <b>Log</b> → <b>Start</b>. Panoul se actualizează automat.</li>
+      </ol>
+    </div>
+
+    <label class="opt"><input type="radio" name="src" value="replay"> <b>Redare log VCDS salvat</b>
+      <span>Analizează un drum înregistrat anterior.</span></label>
+    <div class="sub-opt" data-for="replay">
+      <label>Fișier <select id="replayFile"></select></label>
+      <label>Viteză <select id="replaySpeed"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select></label>
+    </div>
+
+    <label class="opt"><input type="radio" name="src" value="elm"> <b>Adaptor ELM327 (USB/COM)</b>
+      <span>Doar cu un adaptor ELM327/OBDLink. Valori OBD standard (fără funingine DPF și corecții injectoare). Cablul VCDS nu merge aici.</span></label>
+    <div class="sub-opt" data-for="elm">
+      <label>Port <select id="comPort"></select> <button class="btn small" id="refreshPorts">↻</button></label>
+      <label>Baud <select id="baud"><option>38400</option><option>115200</option><option>9600</option><option>500000</option></select></label>
+    </div>
+
+    <label class="opt"><input type="radio" name="src" value="sim"> <b>Simulator (demo)</b>
+      <span>Date simulate ca să vezi cum arată panoul.</span></label>
+    <div class="sub-opt" data-for="sim">
+      <label>Scenariu <select id="simScenario">
+        <option value="normal">Normal (cu regenerare DPF)</option>
+        <option value="dpf_plin">DPF încărcat</option>
+        <option value="subalimentare">Subalimentare turbo</option>
+        <option value="injector3">Injector cil. 3 defect</option>
+        <option value="baterie">Alternator nu încarcă</option>
+      </select></label>
+    </div>
+
+    <div class="drawer-foot">
+      <button class="btn primary" id="btnConnect">Conectează</button>
+      <button class="btn" id="btnDisconnect">Deconectează</button>
+    </div>
+    <p class="muted small" id="connDetail"></p>
+  </div>
+</aside>
+
+<!-- Grafic detaliat -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-in">
+    <div class="drawer-head">
+      <div><h2 id="mTitle"></h2><div class="muted" id="mNow"></div></div>
+      <div class="ranges" id="mRanges">
+        <button data-r="60">1 min</button><button data-r="300" class="on">5 min</button><button data-r="600">10 min</button>
+      </div>
+      <button class="x" id="closeModal" aria-label="Închide">✕</button>
+    </div>
+    <div class="chart-wrap"><canvas id="mChart"></canvas><div class="tip" id="mTip" hidden></div></div>
+    <div class="legend" id="mLegend"></div>
+    <p id="mHelp"></p>
+    <div id="mBands" class="bands-list"></div>
+  </div>
+</div>
+
+<script src="params.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
