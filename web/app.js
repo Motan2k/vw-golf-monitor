@@ -376,13 +376,104 @@ function renderExtras() {
   box.querySelectorAll('.extra').forEach(el => { if (!(el.dataset.n in ex)) el.remove(); });
 }
 
-function renderDtcs() {
-  const d = snap.dtcs;
-  $('#dtcBox').hidden = d == null;
-  if (d == null) return;
-  $('#dtcs').innerHTML = d.length ? d.map(x => `<div class="dtc"><b>${x.code}</b> <span class="muted">(${x.type})</span></div>`).join('')
-    : '<p class="muted">✓ Niciun cod de eroare OBD memorat.</p>';
+// ------------------------------------------------------------- erori (Auto-Scan VCDS + OBD)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SEV_ORDER = { bad: 3, warn: 2, info: 1 };
+let scanList = null, scanData = null, scanVin = null, scanPath = null, lastDtcKey = null;
+
+async function loadScans(keepSelection = true) {
+  const r = await (await fetch('/api/scans')).json();
+  scanList = r.files;
+  $('#errDirs').textContent = 'Folder rapoarte: ' + r.dirs.join(', ');
+  if (!keepSelection || !scanVin || !scanList.some(f => f.vin === scanVin)) scanVin = r.vin;
+  const vins = [...new Set(scanList.map(f => f.vin))];
+  $('#errVin').innerHTML = vins.length ? vins.map(v => `<option value="${v}">${v}${v.slice(6, 8) === '1K' && v.startsWith('WVW') ? ' (VW Golf/Jetta)' : ''}</option>`).join('') : '<option value="">(niciun raport)</option>';
+  $('#errVin').value = scanVin || '';
+  const files = scanList.filter(f => f.vin === scanVin);
+  // dacă a apărut un raport nou, îl selectăm automat
+  if (!scanPath || !files.some(f => f.path === scanPath) || (files[0] && files[0].path !== scanPath && files[0].mtime > (scanData?._mtime ?? 0))) scanPath = files[0]?.path || null;
+  $('#errFile').innerHTML = files.length ? files.map((f, i) => `<option value="${esc(f.path)}">${f.date} · ${f.km.toLocaleString('ro-RO')} km${i === 0 ? ' (cel mai recent)' : ''}</option>`).join('') : '<option value="">—</option>';
+  if (scanPath) $('#errFile').value = scanPath;
+  await loadScan();
 }
+
+async function loadScan() {
+  if (!scanPath) { scanData = null; renderErrors(); return; }
+  if (scanData && scanData.path === scanPath) { renderErrors(); return; }
+  const d = await (await fetch('/api/scan?path=' + encodeURIComponent(scanPath))).json();
+  scanData = d.error ? null : d;
+  if (scanData) scanData._mtime = scanList.find(f => f.path === scanPath)?.mtime;
+  renderErrors();
+}
+
+function faultHtml(f) {
+  const det = (f.details || []);
+  const km = det.find(([k]) => /rulaj|mileage/i.test(k))?.[1];
+  const date = det.find(([k]) => /^(data|date)$/i.test(k))?.[1];
+  return `<div class="fault">
+    <span class="fi ${f.severity}">${S_ICON[f.severity]}</span>
+    <div>
+      <div class="ft">${esc(f.title)}</div>
+      <div class="codes"><code>${esc(f.code)}</code>${f.pcode && f.pcode !== f.code ? `<code>${esc(f.pcode)}</code>` : ''}
+        <span class="pill ${f.severity}">${S_LABEL[f.severity]}</span>
+        ${f.intermittent ? '<span class="chip">intermitent</span>' : (f.type ? '' : '<span class="chip">prezent (static)</span>')}
+        ${f.type ? `<span class="chip">${esc(f.type)}</span>` : ''}
+        ${km ? `<span class="chip">la ${esc(km)}</span>` : ''}${date && !/^20[6-9]\d/.test(date) ? `<span class="chip">${esc(date)}</span>` : ''}</div>
+      ${f.text || f.symptom ? `<div class="orig">VCDS: ${esc(f.text)}${f.symptom ? ' – ' + esc(f.symptom) : ''}</div>` : ''}
+      <div class="adv">${esc(f.advice)}</div>
+      ${det.length ? `<details><summary>Condiții la apariția erorii (${det.length})</summary><table>${det.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table></details>` : ''}
+    </div></div>`;
+}
+
+function renderErrors() {
+  // OBD (ELM327)
+  const d = snap?.dtcs;
+  $('#errObd').innerHTML = d == null ? '' : `<div class="mod"><div class="mod-h"><span class="addr">OBD</span><span>Coduri OBD-II citite prin ELM327</span>
+      <button class="btn small comp" id="btnDtc">↻ Citește din nou</button></div>
+      ${d.length ? d.map(faultHtml).join('') : '<div class="fault"><span class="fi ok">✓</span><div>Niciun cod OBD memorat sau în așteptare.</div></div>'}</div>`;
+  const b = $('#btnDtc');
+  if (b) b.onclick = async () => { const r = await (await fetch('/api/dtc', { method: 'POST' })).json(); if (!r.ok) alert(r.msg); };
+
+  const sum = $('#errSummary'), list = $('#errList');
+  let n = (d || []).length, worst = Math.max(0, ...(d || []).map(f => SEV_ORDER[f.severity] || 0));
+  if (!scanData) {
+    sum.innerHTML = `<div class="err-sum"><div class="v-icon">?</div><div><div class="v-title">Niciun raport Auto-Scan găsit</div>
+      <div class="v-sub">Rulează un Auto-Scan în VCDS și salvează-l (vezi instrucțiunile de mai jos).</div></div></div>`;
+    list.innerHTML = '';
+  } else {
+    const faulty = scanData.modules.filter(m => m.faults.length);
+    const okm = scanData.modules.filter(m => !m.faults.length);
+    const all = faulty.flatMap(m => m.faults);
+    n += all.length;
+    worst = Math.max(worst, ...all.map(f => SEV_ORDER[f.severity] || 0));
+    const days = scanData._mtime ? Math.floor((Date.now() / 1000 - scanData._mtime) / 86400) : 0;
+    const cls = all.length ? (worst === 3 ? 'bad' : worst === 2 ? 'warn' : 'ok') : 'ok';
+    sum.innerHTML = `<div class="err-sum"><div class="v-icon ${cls}">${all.length ? (cls === 'ok' ? 'i' : S_ICON[cls]) : '✓'}</div><div>
+        <div class="v-title">${all.length ? `${all.length} ${all.length === 1 ? 'eroare' : 'erori'} în ${faulty.length} ${faulty.length === 1 ? 'modul' : 'module'}` : 'Nicio eroare în modulele scanate'}</div>
+        <div class="v-sub">Auto-Scan din ${esc(scanList.find(f => f.path === scanPath)?.date)} · ${scanData.km ? scanData.km.toLocaleString('ro-RO') + ' km · ' : ''}${scanData.modules.length} module scanate${scanData.car ? ' · ' + esc(scanData.car) : ''}</div></div></div>
+      ${days >= 3 ? `<div class="err-old">Raportul are ${days} zile. Pentru erorile de acum, rulează din nou Auto-Scan în VCDS și salvează-l; apare aici automat.</div>` : ''}`;
+    list.innerHTML = faulty.sort((a, b) => Math.max(...b.faults.map(f => SEV_ORDER[f.severity])) - Math.max(...a.faults.map(f => SEV_ORDER[f.severity])))
+      .map(m => `<div class="mod"><div class="mod-h"><span class="addr">${esc(m.addr)}</span><span>${esc(m.name)}</span><span class="comp">${esc(m.component || '')}</span></div>
+        ${m.faults.sort((a, b) => SEV_ORDER[b.severity] - SEV_ORDER[a.severity]).map(faultHtml).join('')}</div>`).join('')
+      + (okm.length ? `<div class="ok-mods">✓ Fără erori: ${okm.map(m => `${esc(m.addr)} ${esc(m.name)}`).join(' · ')}</div>` : '');
+  }
+  const badge = $('#errBadge');
+  badge.textContent = n ? n : (scanData || d ? '✓' : '');
+  badge.className = 'badge ' + (n ? (worst === 3 ? 'bad' : worst === 2 ? 'warn' : 'info') : 'ok');
+}
+
+function renderDtcs() {
+  const key = JSON.stringify(snap.dtcs);
+  if (key !== lastDtcKey) { lastDtcKey = key; renderErrors(); }
+}
+
+$('#btnErr').onclick = () => { $('#errors').hidden = false; loadScans(); };
+$('#closeErrors').onclick = () => { $('#errors').hidden = true; };
+$('#errors').onclick = e => { if (e.target.id === 'errors') $('#errors').hidden = true; };
+$('#errRefresh').onclick = () => { scanData = null; loadScans(); };
+$('#errVin').onchange = e => { scanVin = e.target.value; scanPath = null; scanData = null; fetch('/api/scan/vin', { method: 'POST', body: JSON.stringify({ vin: scanVin }) }); loadScans(); };
+$('#errFile').onchange = e => { scanPath = e.target.value; loadScan(); };
+setInterval(() => loadScans().catch(() => {}), 30000);
 
 // ------------------------------------------------------------- modal grafic
 function openModal(pid) {
@@ -472,7 +563,7 @@ $('#closeModal').onclick = () => { modalPid = null; $('#modal').hidden = true; }
 $('#modal').onclick = e => { if (e.target.id === 'modal') $('#closeModal').onclick(); };
 $('#mRanges').onclick = e => { const r = e.target.dataset.r; if (!r) return; modalRange = +r; $('#mRanges').querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); drawModal(); };
 $('#alerts').onclick = e => { const a = e.target.closest('.alert'); if (a?.dataset.pid && P[a.dataset.pid]) openModal(a.dataset.pid); };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#closeModal').onclick(); $('#drawer').hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#closeModal').onclick(); $('#drawer').hidden = true; $('#errors').hidden = true; } });
 
 // ------------------------------------------------------------- stream
 function onSnap(s) {
@@ -547,9 +638,9 @@ $('#btnConnect').onclick = async () => {
 };
 $('#btnDisconnect').onclick = () => fetch('/api/disconnect', { method: 'POST' });
 $('#btnRec').onclick = () => fetch('/api/record', { method: 'POST', body: JSON.stringify({ on: !snap?.recording }) });
-$('#btnDtc').onclick = async () => { const r = await (await fetch('/api/dtc', { method: 'POST' })).json(); if (!r.ok) alert(r.msg); };
 
 buildTabs();
 buildGroups();
 connectStream();
 loadConfig();
+loadScans().catch(() => {});

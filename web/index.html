@@ -14,6 +14,7 @@
   </div>
   <div class="conn" id="conn"><span class="dot"></span><span id="connText">Neconectat</span></div>
   <div class="actions">
+    <button id="btnErr" class="btn" title="Coduri de eroare din modulele mașinii">⚠ Erori <span class="badge" id="errBadge"></span></button>
     <button id="btnRec" class="btn" title="Înregistrează toate valorile într-un fișier CSV">● Înregistrează</button>
     <button id="btnConn" class="btn primary">Conexiune</button>
   </div>
@@ -41,11 +42,6 @@
     <div class="extras" id="extras"></div>
   </section>
 
-  <section class="group" id="dtcBox" hidden>
-    <h2>Coduri de eroare (OBD)</h2>
-    <div id="dtcs"></div>
-    <button class="btn" id="btnDtc">Citește din nou</button>
-  </section>
 </main>
 
 <!-- Panou conexiune -->
@@ -98,6 +94,34 @@
     <p class="muted small" id="connDetail"></p>
   </div>
 </aside>
+
+<!-- Erori -->
+<div class="modal" id="errors" hidden>
+  <div class="modal-in wide">
+    <div class="drawer-head">
+      <h2>Coduri de eroare</h2>
+      <button class="x" id="closeErrors" aria-label="Închide">✕</button>
+    </div>
+    <div class="err-controls">
+      <label>Mașina <select id="errVin"></select></label>
+      <label>Raport <select id="errFile"></select></label>
+      <button class="btn small" id="errRefresh">↻ Reîncarcă</button>
+    </div>
+    <div id="errSummary"></div>
+    <div id="errObd"></div>
+    <div id="errList"></div>
+    <details class="howto">
+      <summary>Cum actualizez lista de erori?</summary>
+      <ol class="steps">
+        <li>Pune contactul (sau pornește motorul) și deschide VCDS.</li>
+        <li>Apasă <b>Auto-Scan</b>, alege șasiul (1K – Golf VI) și apasă <b>Start</b>.</li>
+        <li>La final apasă <b>Salvează</b>. Raportul ajunge în folderul Scans și apare aici automat.</li>
+        <li>Ștergerea erorilor se face din VCDS (<b>Ștergere toate codurile</b> sau din fiecare modul). Aplicația doar citește, nu șterge nimic.</li>
+      </ol>
+      <p class="muted small" id="errDirs"></p>
+    </details>
+  </div>
+</div>
 
 <!-- Grafic detaliat -->
 <div class="modal" id="modal" hidden>

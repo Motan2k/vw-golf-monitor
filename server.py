@@ -10,10 +10,11 @@ import threading
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from elm327 import ElmSource, list_ports
 from hub import HUB
+import scans
 from sources import SimSource, VcdsLogSource, default_vcds_dir
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -29,6 +30,7 @@ DEFAULT_CONFIG = {
     "replay_speed": 1.0,
     "custom_mapping": {},
     "autoconnect": True,
+    "vin": "",
 }
 MIME = {".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".json": "application/json"}
@@ -119,6 +121,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(HUB.snapshot())
         if path == "/api/config":
             return self._json({**CONFIG, "vcds_dir_resolved": CONFIG["vcds_log_dir"] if CONFIG["vcds_log_dir"] != "auto" else default_vcds_dir()})
+        if path == "/api/scans":
+            lst = scans.list_scans()
+            vin = CONFIG.get("vin") or next((x["vin"] for x in lst if x["vin"][6:8] == "1K"), None)                 or (lst[0]["vin"] if lst else None)
+            return self._json({"files": lst, "vin": vin, "dirs": scans.scan_dirs() or scans.SCAN_DIRS[:1]})
+        if path == "/api/scan":
+            want = parse_qs(urlparse(self.path).query).get("path", [""])[0]
+            known = {x["path"] for x in scans.list_scans()}
+            if want not in known:
+                return self._json({"error": "Fișier necunoscut"}, 404)
+            try:
+                return self._json(scans.parse_scan(want))
+            except Exception as e:
+                return self._json({"error": f"Nu pot citi raportul: {e}"}, 500)
         if path == "/api/ports":
             return self._json(list_ports())
         if path == "/api/vcds/files":
@@ -168,6 +183,10 @@ class Handler(BaseHTTPRequestHandler):
                 save_config(CONFIG)
                 if CONFIG["source"] in ("vcds", "replay") and state["source"]:
                     threading.Thread(target=start_source, args=(dict(CONFIG),), daemon=True).start()
+            return self._json({"ok": True})
+        if path == "/api/scan/vin":
+            CONFIG["vin"] = b.get("vin", "")
+            save_config(CONFIG)
             return self._json({"ok": True})
         if path == "/api/dtc":
             s = state["source"]

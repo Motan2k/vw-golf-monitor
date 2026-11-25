@@ -7,6 +7,7 @@ Necesita: pip install pyserial
 """
 import time
 
+from scans import explain_obd
 from sources import BaseSource
 
 
@@ -211,5 +212,5 @@ class ElmSource(BaseSource):
                 for j in range(0, len(hexs) - 3, 4):
                     code = decode_dtc(int(hexs[j:j + 2], 16), int(hexs[j + 2:j + 4], 16))
                     if code:
-                        dtcs.append({"code": code, "type": label})
+                        dtcs.append({"code": code, "type": label, **explain_obd(code)})
         self.hub.set_dtcs(dtcs)

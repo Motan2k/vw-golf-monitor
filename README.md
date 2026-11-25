@@ -50,6 +50,20 @@ eroare OBD. Funinginea DPF și corecțiile injectoarelor nu sunt disponibile pe 
 Date demo cu scenarii de defect: DPF încărcat, subalimentare, injector defect,
 alternator.
 
+## Erori
+Butonul **⚠ Erori** din bara de sus arată codurile de eroare din toate modulele
+mașinii, grupate pe module. Pentru fiecare cod vezi:
+- gravitatea;
+- dacă e intermitent;
+- kilometrajul la care a apărut;
+- o explicație cu ce trebuie verificat;
+- condițiile din momentul apariției.
+
+Cu cablul VCDS, erorile se iau din raportul **Auto-Scan** salvat de VCDS în
+`C:\Ross-Tech\VCDS-ROJ\Scans`. Rulează Auto-Scan → Start → Salvează, iar raportul
+apare automat în aplicație. Cu ELM327 se citesc și codurile OBD direct.
+Aplicația doar citește erorile, nu le șterge. Ștergerea se face din VCDS.
+
 ## Înregistrare
 Butonul **● Înregistrează** salvează toate valorile în `recordings\sesiune_*.csv`
 (separator `;`, se deschide în Excel).
