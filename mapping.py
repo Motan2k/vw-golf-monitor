@@ -41,7 +41,23 @@ def _sa(n, spec_id, act_id):
     return spec_id if SPEC_RE.search(n) and not ACT_RE.search(n) else act_id
 
 
+# Etichete interne EDC17 (sufixul dupa "-" in numele din VCDS, ex. "...-DIP_PF")
+ECU_LABELS = {
+    "DIP_PF": "dpf_dp", "MASS_ASH_PF": "dpf_ash", "MASS_SOOT_PHY_PF": "dpf_soot_meas",
+    "MASS_SOOT_PF": "dpf_soot_calc", "MASS_SOOT_SIM_PF": "dpf_soot_calc", "MASS_SOOT_MDL_PF": "dpf_soot_calc",
+    "DIST_RGN": "dpf_km_since_regen", "FUP_SP_KPA": "rail_spec", "FUP_KPA": "rail_actual", "FUP": "rail_actual",
+    "FUP_SP": "rail_spec", "MAP_SP": "boost_spec", "MAP": "boost_actual", "MAF_KGH_MES_BAS": "maf_actual",
+    "MAF_SP": "maf_spec", "N": "rpm", "TCO": "coolant", "TOIL": "oil_temp", "TFU": "fuel_temp", "TIA": "iat",
+    "AMP": "baro", "VB": "battery", "PV_AV": "accel_pedal", "VS": "speed",
+}
+
+
 def match_param(name: str, unit: str = "") -> str | None:
+    m = re.search(r"-([A-Z][A-Z0-9_]+)\s*$", name or "")
+    if m and m.group(1) in ECU_LABELS:
+        return ECU_LABELS[m.group(1)]
+    if m and m.group(1).startswith(("STATE_RGN", "ST_RGN")):
+        return "dpf_regen_active"
     n = norm(name)
     if not n:
         return None
@@ -51,6 +67,8 @@ def match_param(name: str, unit: str = "") -> str | None:
     if re.search(r"\bash\b|cenus|asche", n):
         return "dpf_ash"
     if re.search(r"regen", n):
+        if re.search(r"\btimp|\btime\b|\bzeit|durat", n):
+            return None
         if re.search(r"distan|kilomet|\bkm\b|strecke|parcurs|since|de la|seit|mileage|rulaj", n):
             return "dpf_km_since_regen"
         if re.search(r"status|stare|activ|active|aktiv|state|in curs|request|cerere", n):
@@ -87,7 +105,7 @@ def match_param(name: str, unit: str = "") -> str | None:
     if re.search(r"\begr\b|recircul|\bagr\b|abgasruckf", n):
         return "egr_duty"
     # --- temperaturi ---
-    if re.search(r"coolant|racire|kuhlmittel|engine temp|temperatura motor", n):
+    if re.search(r"coolant|racire|antigel|kuhlmittel|engine temp|temperatura motor", n):
         return "coolant"
     if re.search(r"\boil\b|ulei|oltemp|\bol\b", n) and re.search(r"temp", n):
         return "oil_temp"

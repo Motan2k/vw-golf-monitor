@@ -19,15 +19,26 @@ class Hub:
         self.status = {"source": None, "state": "idle", "msg": "Neconectat"}
         self.dtcs = None
         self.seq = 0
+        self.points = []   # (nr, pid, t, v) – toate punctele, pentru grafice
+        self.ptn = 0
         self.rec_file = None
         self.rec_writer = None
         self.rec_path = None
         threading.Thread(target=self._rec_loop, daemon=True).start()
 
     # ---------- valori ----------
-    def set(self, pid, v, unit=None, raw=None, txt=None):
+    def set(self, pid, v, unit=None, raw=None, txt=None, t=None):
+        t = t if t is not None else time.time()
         with self.lock:
-            self.values[pid] = {"v": v, "u": unit, "raw": raw, "t": time.time(), "txt": txt}
+            prev = self.values.get(pid)
+            if prev and prev["t"] > t:  # nu suprascriem o valoare mai noua
+                return
+            self.values[pid] = {"v": v, "u": unit, "raw": raw, "t": t, "txt": txt}
+            if isinstance(v, (int, float)):
+                self.ptn += 1
+                self.points.append((self.ptn, pid, t, v))
+                if len(self.points) > 6000:
+                    del self.points[:1000]
             self.seq += 1
 
     def set_extra(self, name, v, unit=None):
@@ -39,6 +50,7 @@ class Hub:
         with self.lock:
             self.values.clear()
             self.extras.clear()
+            self.points.clear()
             self.dtcs = None
             self.seq += 1
 
@@ -52,9 +64,12 @@ class Hub:
             self.dtcs = dtcs
             self.seq += 1
 
-    def snapshot(self):
+    def snapshot(self, since=None):
         with self.lock:
+            pts = [[p, t, v] for n, p, t, v in self.points if n > since] if since is not None else None
             return {
+                "points": pts,
+                "ptn": self.ptn,
                 "seq": self.seq,
                 "now": time.time(),
                 "values": dict(self.values),
@@ -92,7 +107,7 @@ class Hub:
                 row = [datetime.now().strftime("%H:%M:%S.%f")[:-4]]
                 for pid in PARAM_IDS:
                     e = self.values.get(pid)
-                    ok = e and now - e["t"] < 5 and isinstance(e["v"], (int, float))
+                    ok = e and now - e["t"] < self.status.get("stale_s", 6) and isinstance(e["v"], (int, float))
                     row.append(str(round(e["v"], 3)).replace(".", ",") if ok else "")
                 self.rec_writer.writerow(row)
                 self.rec_file.flush()

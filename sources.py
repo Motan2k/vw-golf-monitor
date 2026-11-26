@@ -9,6 +9,9 @@ import time
 
 from mapping import convert, match_param, text_to_bool
 
+# VCDS scrie logul pe disc in pachete de ~4 KB (aprox. o data pe minut)
+STALE_LIVE = 150
+
 VCDS_LOG_DIRS = [r"C:\Ross-Tech\VCDS-ROJ\Logs", r"C:\Ross-Tech\VCDS\Logs",
                  r"C:\Program Files (x86)\VCDS\Logs", r"C:\VCDS\Logs"]
 
@@ -170,33 +173,32 @@ class VcdsCsvParser:
         return [c.strip().strip('"') for c in line.rstrip("\r\n").split(self.delim)]
 
     def feed(self, line):
-        """Returneaza lista de (col, valoare) pentru un rand de date, altfel []."""
+        """Returneaza lista de (col, valoare, timp_rand) pentru un rand de date, altfel []."""
         if not line.strip():
             return []
         if self.cols is None:
             cells = self._split(line)
             up = [c.upper() for c in cells]
-            names = [c for c in cells if c and c.upper() not in ("TIME", "MARKER", "STAMP")]
-            looks_like_codes = names and all(re.fullmatch(r"(IDE|MAS|ENG|ID|G)\s*\d+:?|F\d+|[\dA-F]{4,}", c, re.I) for c in names)
-            if "TIME" in up and names and not looks_like_codes:
+            names = [c for c in cells if c and c.upper() not in TIME_WORDS | STAMP_WORDS | {"MARKER"}]
+            if any(u in TIME_WORDS for u in up) and names and not _looks_like_codes(names):
                 self._build_header(cells)
-            elif "TIME" in up and looks_like_codes:
-                self.prev_rows.append(cells)
             else:
                 self.prev_rows.append(cells)
                 if len(self.header_info) < 3:
                     self.header_info.append(self.delim.join(c for c in cells if c))
                 # delimitatorul se decide pe randul de header, nu pe prima linie
-                if "TIME" not in line.upper():
+                if not any(u in TIME_WORDS for u in up):
                     self.delim = None
             return []
         cells = self._split(line)
         if self.expect_units:
             self.expect_units = False
-            if any(c.upper() == "STAMP" for c in cells):
+            vals = [cells[c["idx"]] for c in self.cols if c["idx"] < len(cells) and cells[c["idx"]] != ""]
+            numeric = sum(1 for v in vals if _num(v, self.delim) is not None)
+            if any(c.upper() in STAMP_WORDS for c in cells) or numeric < max(1, len(vals)) / 2:
                 for col in self.cols:
                     if col["idx"] < len(cells):
-                        col["unit"] = cells[col["idx"]]
+                        col["unit"] = norm_unit(cells[col["idx"]])
                 return []
         out = []
         for col in self.cols:
@@ -205,19 +207,21 @@ class VcdsCsvParser:
             raw = cells[col["idx"]]
             if raw == "":
                 continue
-            num = raw.replace(",", ".") if self.delim == ";" else raw
-            try:
-                out.append((col, float(num)))
-            except ValueError:
-                out.append((col, raw))
+            t = _num(cells[col["tidx"]], self.delim) if col["tidx"] is not None and col["tidx"] < len(cells) else None
+            v = _num(raw, self.delim)
+            out.append((col, v if v is not None else raw, t))
         return out
 
     def _build_header(self, cells):
         self.cols = []
         used = set()
         code_row = self.prev_rows[-1] if self.prev_rows else []
+        tidx = None
         for i, c in enumerate(cells):
-            if not c or c.upper() in ("TIME", "MARKER", "STAMP"):
+            if c.upper() in TIME_WORDS:
+                tidx = i
+                continue
+            if not c or c.upper() in STAMP_WORDS | {"MARKER"}:
                 continue
             name = c
             code = code_row[i] if i < len(code_row) else ""
@@ -226,15 +230,40 @@ class VcdsCsvParser:
                 pid = None
             if pid:
                 used.add(pid)
-            self.cols.append({"idx": i, "name": name, "code": code, "unit": "", "pid": pid})
+            self.cols.append({"idx": i, "tidx": tidx, "name": name, "code": code, "unit": "", "pid": pid})
         self.expect_units = True
 
     def mapped_summary(self):
         return [{"name": c["name"], "pid": c["pid"], "unit": c["unit"]} for c in (self.cols or [])]
 
 
-def push_values(hub, items):
-    for col, v in items:
+TIME_WORDS = {"TIME", "TIMP", "ZEIT", "TEMPS"}
+STAMP_WORDS = {"STAMP", "STAMPILA", "STEMPEL"}
+
+
+def _looks_like_codes(names):
+    return all(re.fullmatch(r"(Loc\.\s*)?(IDE|MAS|ENG|ID|G)\s*\d+(-ENG\d+)?:?|F\d+|[\dA-F]{4,}", c, re.I) for c in names)
+
+
+def _num(s, delim):
+    s = (s or "").strip()
+    if delim == ";":
+        s = s.replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def norm_unit(u):
+    u = (u or "").strip()
+    return {"*C": "°C", "*c": "°C", "Grad C": "°C", "/min": "rpm", "1/min": "rpm", "U/min": "rpm"}.get(u, u)
+
+
+def push_values(hub, items, base_t=None):
+    """base_t: momentul (epoch) corespunzator lui TIME=0 din log; None = acum."""
+    for col, v, rt in items:
+        t = base_t + rt if base_t is not None and rt is not None else None
         pid = col["pid"]
         if pid is None:
             hub.set_extra(col["name"], v, col["unit"])
@@ -247,7 +276,7 @@ def push_values(hub, items):
             else:
                 continue
         v, u = convert(pid, v, col["unit"])
-        hub.set(pid, v, u, raw=col["name"], txt=txt)
+        hub.set(pid, v, u, raw=col["name"], txt=txt, t=t)
 
 
 class VcdsLogSource(BaseSource):
@@ -274,8 +303,9 @@ class VcdsLogSource(BaseSource):
     def _status_cols(self, parser, fname, mode):
         cols = parser.mapped_summary()
         mapped = sum(1 for c in cols if c["pid"])
-        self.hub.set_status("connected", f"{mode}: {os.path.basename(fname)} – {mapped}/{len(cols)} valori recunoscute",
-                            source="vcds", file=fname, columns=cols)
+        self.hub.set_status("connected", f"{mode} – {mapped}/{len(cols)} valori recunoscute ({os.path.basename(fname)})",
+                            source="vcds", file=fname, columns=cols,
+                            stale_s=STALE_LIVE if not self.replay_file else 8)
 
     def run(self):
         if self.replay_file:
@@ -301,17 +331,9 @@ class VcdsLogSource(BaseSource):
                     continue
                 if not items:
                     continue
-                # prima coloana TIME numerica din rand = timpul
-                cells = parser._split(line)
-                tval = None
-                for c in cells[:3]:
-                    try:
-                        tval = float(c.replace(",", ".") if parser.delim == ";" else c)
-                        break
-                    except ValueError:
-                        pass
+                tval = max((t for _, _, t in items if t is not None), default=None)
                 if tval is not None and last_t is not None and tval > last_t:
-                    self.stop_ev.wait(min(2.0, (tval - last_t) / self.speed))
+                    self.stop_ev.wait(min(5.0, (tval - last_t) / self.speed))
                 last_t = tval if tval is not None else last_t
                 push_values(self.hub, items)
             self.hub.set_status("connected", "Redare terminată – se reia de la început", source="vcds")
@@ -335,7 +357,11 @@ class VcdsLogSource(BaseSource):
                 if fh:
                     fh.close()
                 cur, fh, parser, buf = newest, open(newest, "rb"), VcdsCsvParser(self.custom), b""
+                base_t = os.path.getctime(newest)  # TIME=0 in log = momentul crearii fisierului
+                last_row_t = None
                 self.hub.clear()
+                self.hub.set_status("waiting", f"Log VCDS găsit: {os.path.basename(newest)} – aștept primul pachet de date "
+                                    "(VCDS salvează logul pe disc cam o dată pe minut)", source="vcds", stale_s=STALE_LIVE)
             if not fh:
                 self.hub.set_status("waiting", f"Aștept log VCDS în {self.log_dir} – în VCDS: 01-Motor → "
                                     "Advanced Measuring Values → alege valorile → Log → Start", source="vcds")
@@ -348,11 +374,18 @@ class VcdsLogSource(BaseSource):
                 for lb in lines:
                     items = parser.feed(self._decode(lb))
                     if items:
-                        push_values(self.hub, items)
-                if parser.cols is not None:
-                    age = time.time() - os.path.getmtime(cur)
-                    mode = "Live VCDS" if age < 5 else "Live VCDS (log oprit?)"
-                    self._status_cols(parser, cur, mode)
+                        push_values(self.hub, items, base_t)
+                        rt = max((t for _, _, t in items if t is not None), default=None)
+                        if rt is not None:
+                            last_row_t = base_t + rt
+            if parser and parser.cols is not None:
+                if last_row_t:
+                    lag = time.time() - last_row_t
+                    mode = (f"Live VCDS · date de acum {lag:.0f} s" if lag < STALE_LIVE
+                            else "Live VCDS · nu mai vin date (log oprit în VCDS?)")
+                else:
+                    mode = "Live VCDS · aștept date"
+                self._status_cols(parser, cur, mode)
             self.stop_ev.wait(0.2)
         if fh:
             fh.close()

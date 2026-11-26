@@ -25,7 +25,7 @@ function val(pid) {
   if (!snap) return null;
   const e = snap.values[pid];
   if (!e || typeof e.v !== 'number') return null;
-  if (snap.now - e.t > STALE_S) return null;
+  if (snap.now - e.t > (snap.status?.stale_s || STALE_S)) return null;
   return e.v;
 }
 function entry(pid) { return snap && snap.values[pid]; }
@@ -336,7 +336,7 @@ function drawSpark(cv, p, s) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, ht);
   if (!h || h.length < 2) return;
-  const tEnd = snap.now, tStart = tEnd - 60;
+  const tEnd = h[h.length - 1][0], tStart = tEnd - 60;
   const pts = h.filter(x => x[0] >= tStart);
   if (pts.length < 2) return;
   let lo = Math.min(...pts.map(x => x[1])), hi = Math.max(...pts.map(x => x[1]));
@@ -569,12 +569,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#closeM
 function onSnap(s) {
   snap = s;
   clockSkew = Date.now() / 1000 - s.now;
-  for (const [pid, e] of Object.entries(s.values)) {
-    if (typeof e.v !== 'number' || lastT[pid] === e.t) continue;
-    lastT[pid] = e.t;
-    (hist[pid] ??= []).push([e.t, e.v]);
-    const h = hist[pid];
-    while (h.length && h[0][0] < e.t - HIST_S) h.shift();
+  // toate punctele noi (VCDS livrează logul în pachete de multe rânduri odată)
+  for (const [pid, t, v] of s.points || []) {
+    if (lastT[pid] !== undefined && t <= lastT[pid]) continue;
+    lastT[pid] = t;
+    const h = (hist[pid] ??= []);
+    h.push([t, v]);
+    while (h.length && h[0][0] < s.now - HIST_S) h.shift();
   }
   const st = s.status || {};
   const c = $('#conn');
@@ -630,6 +631,7 @@ $('#refreshPorts').onclick = () => loadPorts($('#comPort').value);
 $('#btnConnect').onclick = async () => {
   const source = document.querySelector('input[name=src]:checked')?.value;
   for (const k in hist) delete hist[k];
+  for (const k in lastT) delete lastT[k];
   await fetch('/api/connect', { method: 'POST', body: JSON.stringify({
     source, sim_scenario: $('#simScenario').value, com_port: $('#comPort').value, baud: +$('#baud').value,
     vcds_log_dir: $('#vcdsDir').value.trim() || 'auto', replay_file: $('#replayFile').value, replay_speed: +$('#replaySpeed').value,

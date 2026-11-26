@@ -63,7 +63,7 @@ def stop_source():
         if state["source"]:
             state["source"].stop()
             state["source"] = None
-    HUB.set_status("idle", "Neconectat", source=None)
+    HUB.set_status("idle", "Neconectat", source=None, stale_s=6, columns=None, file=None)
 
 
 def start_source(cfg):
@@ -94,6 +94,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *a):
         pass
+
+    def handle(self):
+        # browserul închide des conexiunile – nu e o eroare
+        try:
+            super().handle()
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            pass
 
     def _json(self, obj, code=200):
         body = json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8")
@@ -203,9 +210,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Connection", "keep-alive")
         self.end_headers()
         last = -1
+        ptn = 0
         try:
             while True:
-                snap = HUB.snapshot()
+                snap = HUB.snapshot(since=ptn)
+                if snap["ptn"] < ptn:  # sursa a fost resetata
+                    snap = HUB.snapshot(since=0)
+                ptn = snap["ptn"]
                 if snap["seq"] != last:
                     last = snap["seq"]
                     data = json.dumps(snap, ensure_ascii=False, default=str)
