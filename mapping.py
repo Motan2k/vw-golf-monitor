@@ -47,7 +47,7 @@ ECU_LABELS = {
     "MASS_SOOT_PF": "dpf_soot_calc", "MASS_SOOT_SIM_PF": "dpf_soot_calc", "MASS_SOOT_MDL_PF": "dpf_soot_calc",
     "DIST_RGN": "dpf_km_since_regen", "FUP_SP_KPA": "rail_spec", "FUP_KPA": "rail_actual", "FUP": "rail_actual",
     "FUP_SP": "rail_spec", "MAP_SP": "boost_spec", "MAP": "boost_actual", "MAF_KGH_MES_BAS": "maf_actual",
-    "MAF_SP": "maf_spec", "N": "rpm", "TCO": "coolant", "TOIL": "oil_temp", "TFU": "fuel_temp", "TIA": "iat",
+    "MAF_SP": "maf_spec", "MAF_SP_MMV": "maf_spec", "MAP_SP_MMV": "boost_spec", "MAP_MMV": "boost_actual", "N": "rpm", "TCO": "coolant", "TOIL": "oil_temp", "TFU": "fuel_temp", "TIA": "iat",
     "AMP": "baro", "VB": "battery", "PV_AV": "accel_pedal", "VS": "speed",
 }
 
@@ -95,10 +95,10 @@ def match_param(name: str, unit: str = "") -> str | None:
         return "baro"
     if re.search(r"\brail|rampa|raildruck|(fuel|combustibil|kraftstoff|motorina).*(press|presiun|druck)|(press|presiun|druck).*(fuel|combustibil|kraftstoff|motorina)", n):
         return _sa(n, "rail_spec", "rail_actual")
-    if re.search(r"(charge|boost|supraalim|ladedruck|turbo|incarcare|intake manifold|colector).*(press|presiun|druck)|(press|presiun|druck).*(supraalim|incarcare|charge|boost|lade|admisie|intake)|ladedruck", n):
+    if re.search(r"(charge|boost|supraalim|supraincarc|ladedruck|turbo|incarcare|intake manifold|colector).*(press|presiun|druck)|(press|presiun|druck).*(supraalim|supraincarc|incarcare|charge|boost|lade|admisie|intake)|ladedruck", n):
         return _sa(n, "boost_spec", "boost_actual")
     # --- aer ---
-    if re.search(r"air mass|masa (de )?aer|luftmass|air flow|debit (de )?aer|mass air|\bmaf\b", n):
+    if re.search(r"air mass|masa (de )?aer|cantitate (de )?aer|luftmass|air flow|debit (de )?aer|mass air|\bmaf\b", n):
         return _sa(n, "maf_spec", "maf_actual")
     if re.search(r"(turbo|turbin|vtg|n75|palet|vane|guide|leitschaufel|lader).*(position|pozit|duty|actuat|actionare|steller|ratio|comand|tastverh)|\bn75\b|\bvtg\b", n):
         return "turbo_vane"

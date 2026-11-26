@@ -166,6 +166,8 @@ class VcdsCsvParser:
         self.prev_rows = []
         self.expect_units = False
         self.header_info = []
+        self.t_off = 0.0       # VCDS reseteaza uneori coloana TIME; o facem continua
+        self.t_last = None
 
     def _split(self, line):
         if self.delim is None:
@@ -191,6 +193,12 @@ class VcdsCsvParser:
                     self.delim = None
             return []
         cells = self._split(line)
+        # la oprirea/repornirea logarii VCDS scrie un antet nou in acelasi fisier
+        if any(c.upper() in TIME_WORDS for c in cells):
+            self.expect_units = True
+            return []
+        if cells and cells[0] and _num(cells[0], self.delim) is None:
+            return []  # linie de data / ECU / coduri – nu e rand de date
         if self.expect_units:
             self.expect_units = False
             vals = [cells[c["idx"]] for c in self.cols if c["idx"] < len(cells) and cells[c["idx"]] != ""]
@@ -208,6 +216,13 @@ class VcdsCsvParser:
             if raw == "":
                 continue
             t = _num(cells[col["tidx"]], self.delim) if col["tidx"] is not None and col["tidx"] < len(cells) else None
+            if t is not None:
+                # VCDS reseteaza uneori coloana TIME; o facem continua, separat pe fiecare coloana
+                if col.get("last") is not None and t + col.get("off", 0.0) < col["last"] - 5:
+                    col["off"] = col["last"]
+                t += col.get("off", 0.0)
+                col["last"] = t
+                self.t_last = max(self.t_last or 0, t)
             v = _num(raw, self.delim)
             out.append((col, v if v is not None else raw, t))
         return out
@@ -260,6 +275,23 @@ def norm_unit(u):
     return {"*C": "°C", "*c": "°C", "Grad C": "°C", "/min": "rpm", "1/min": "rpm", "U/min": "rpm"}.get(u, u)
 
 
+def plausible(hub, pid, v, unit):
+    """Filtreaza valorile invalide pe care ECU le trimite uneori (0 / negative cu motorul pornit)."""
+    rpm = hub.values.get("rpm", {}).get("v")
+    running = isinstance(rpm, (int, float)) and rpm > 500
+    if pid in ("boost_actual", "boost_spec"):
+        mbar, _ = convert(pid, v, unit)
+        return 300 < mbar < 4000
+    if pid in ("maf_actual", "maf_spec"):
+        return v >= 0 and not (running and v == 0)
+    if pid.startswith("egt_") and running:
+        return v > 1
+    if pid in ("rail_actual", "rail_spec") and running:
+        bar, _ = convert(pid, v, unit)
+        return bar > 50
+    return True
+
+
 def push_values(hub, items, base_t=None):
     """base_t: momentul (epoch) corespunzator lui TIME=0 din log; None = acum."""
     for col, v, rt in items:
@@ -275,6 +307,16 @@ def push_values(hub, items, base_t=None):
                 v = text_to_bool(v)
             else:
                 continue
+        if isinstance(v, (int, float)) and not plausible(hub, pid, v, col["unit"]):
+            hub.invalid = getattr(hub, "invalid", 0) + 1
+            continue
+        if pid == "maf_actual" and col["unit"].replace(" ", "").lower() == "g/s":
+            # VCDS da debitul real in g/s, iar cel specificat in mg/cursa – aducem la mg/cursa
+            rpm = hub.values.get("rpm", {}).get("v")
+            if not rpm or rpm < 300:
+                continue
+            hub.set(pid, v * 1000 * 30 / rpm, "mg/cursă", raw=col["name"], t=t)
+            continue
         v, u = convert(pid, v, col["unit"])
         hub.set(pid, v, u, raw=col["name"], txt=txt, t=t)
 

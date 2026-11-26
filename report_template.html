@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raport Diagnoză Golf</title>
+<style>
+:root {
+  --bg: #121211; --surface: #1a1a19; --surface-2: #232322; --line: #2e2e2c;
+  --ink: #f1f0ec; --ink-2: #b9b7b0; --muted: #85837c;
+  --ok: #0ca30c; --info: #4c8fd6; --warn: #fab219; --bad: #d03b3b; --radius: 10px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
+h1 { font-size: 24px; margin: 0; }
+h2 { font-size: 17px; margin: 34px 0 12px; color: var(--ink); }
+h3 { font-size: 14px; margin: 18px 0 8px; color: var(--ink-2); font-weight: 600; letter-spacing: .02em; }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
+  padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.head .sub { color: var(--ink-2); margin-top: 4px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.hero { display: flex; gap: 16px; align-items: center; margin-top: 20px; }
+.v-icon { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; font-weight: 700; flex: none; }
+.v-icon.ok { background: var(--ok); color: #fff; } .v-icon.warn { background: var(--warn); color: #0b0b0b; }
+.v-icon.bad { background: var(--bad); color: #fff; } .v-icon.info { background: var(--info); color: #fff; }
+.hero .t { font-size: 20px; font-weight: 700; }
+.hero .s { color: var(--ink-2); }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.fact { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.fact .k { color: var(--muted); font-size: 12px; }
+.fact .v { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; word-break: break-word; }
+.finds { display: grid; gap: 8px; }
+.find { display: grid; grid-template-columns: 30px 1fr; gap: 10px; padding: 12px 14px; border-radius: 8px; background: var(--surface);
+  border: 1px solid var(--line); border-left: 4px solid var(--info); }
+.find.ok { border-left-color: var(--ok); } .find.warn { border-left-color: var(--warn); } .find.bad { border-left-color: var(--bad); }
+.ic { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.ic.ok { background: var(--ok); color: #fff; } .ic.info { background: var(--info); color: #fff; }
+.ic.warn { background: var(--warn); color: #0b0b0b; } .ic.bad { background: var(--bad); color: #fff; }
+.find b { display: block; }
+.find .tx { color: var(--ink-2); font-size: 13.5px; }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 99px; white-space: nowrap; background: var(--surface-2); }
+.pill.ok { background: var(--ok); color: #fff; } .pill.info { background: var(--info); color: #fff; }
+.pill.warn { background: var(--warn); color: #0b0b0b; } .pill.bad { background: var(--bad); color: #fff; }
+.sessions { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.sess .cols { margin: 8px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--ink-2); columns: 1; }
+.sess .cols li::before { content: "✓ "; color: var(--ok); }
+.sess .cols li.no::before { content: "– "; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+.metric { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; position: relative; overflow: hidden; }
+.metric::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--info); }
+.metric.ok::before { background: var(--ok); } .metric.warn::before { background: var(--warn); } .metric.bad::before { background: var(--bad); }
+.m-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.m-name { color: var(--ink-2); font-size: 13px; }
+.m-val { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.m-val .u { font-size: 14px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+.m-stats { display: flex; gap: 14px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin: 2px 0 6px; flex-wrap: wrap; }
+.m-stats b { color: var(--ink-2); font-weight: 600; }
+.m-text { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+.chart { position: relative; margin-top: 6px; }
+.chart svg { width: 100%; height: 130px; display: block; }
+.legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--ink-2); margin-top: 2px; }
+.legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px;
+  padding: 4px 8px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; top: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.mod { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; overflow: hidden; background: var(--surface); }
+.mod-h { display: flex; gap: 10px; align-items: baseline; padding: 9px 14px; background: var(--surface-2); flex-wrap: wrap; }
+.mod-h .addr { font-weight: 700; }
+.mod-h .comp { color: var(--muted); font-size: 12px; margin-left: auto; }
+.fault { display: grid; grid-template-columns: 30px 1fr; gap: 10px; padding: 12px 14px; }
+.codes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 6px; }
+code { background: var(--surface-2); border: 1px solid var(--line); padding: 0 6px; border-radius: 4px; font-family: Consolas, monospace; font-size: 12.5px; }
+.chip { padding: 1px 9px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); font-size: 12px; }
+.note { padding: 10px 14px; border-radius: 8px; background: var(--surface-2); border-left: 4px solid var(--warn); font-size: 13.5px; margin: 10px 0; }
+.todo { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.todo ol { margin: 6px 0 0; padding-left: 20px; color: var(--ink-2); font-size: 13px; }
+.missing { display: flex; flex-wrap: wrap; gap: 6px; }
+footer { margin-top: 40px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); padding-top: 14px; }
+@media (max-width: 640px) { main { padding: 16px 16px 40px; } .grid, .sessions, .todo { grid-template-columns: 1fr; } }
+@media print {
+  :root { --bg: #fff; --surface: #fff; --surface-2: #f2f1ed; --line: #d8d6cf; --ink: #111; --ink-2: #333; --muted: #666; }
+  .metric, .find, .mod, .card, .fact { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>/*PARAMS*/</script>
+<script>/*DATA*/</script>
+<script>
+'use strict';
+const R = window.REPORT;
+const P = Object.fromEntries(PARAMS.map(p => [p.id, p]));
+const LABEL = { ok: '✓ OK', info: 'i Info', warn: '! Atenție', bad: '✕ Problemă' };
+const ICON = { ok: '✓', info: 'i', warn: '!', bad: '✕' };
+const ORD = { bad: 3, warn: 2, info: 1, ok: 0 };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (v, d = 0) => v == null || isNaN(v) ? '—' : Number(v).toLocaleString('ro-RO', { minimumFractionDigits: d, maximumFractionDigits: d });
+const clock = t => new Date(t * 1000).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+const dt = t => new Date(t * 1000).toLocaleString('ro-RO', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const dur = s => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min` : `${Math.round(s / 60)} min`;
+
+function evalBands(p, v) {
+  const x = p.abs ? Math.abs(v) : v;
+  for (const b of p.bands) if (b.to === undefined || x < b.to) return b;
+  return { s: 'info', t: '' };
+}
+
+const S = R.series, scan = R.scan;
+const F = [...R.findings].sort((a, b) => ORD[b.sev] - ORD[a.sev]);
+const nBad = F.filter(f => f.sev === 'bad').length, nWarn = F.filter(f => f.sev === 'warn').length;
+let faults = [];
+if (scan) faults = scan.modules.flatMap(m => m.faults.map(f => ({ ...f, mod: m })));
+const fWorst = Math.max(0, ...faults.map(f => ORD[f.severity] || 0));
+const worst = Math.max(nBad ? 3 : nWarn ? 2 : 0, fWorst === 3 ? 3 : fWorst === 2 ? 2 : 0);
+const vcls = worst === 3 ? 'bad' : worst === 2 ? 'warn' : 'ok';
+const engine = scan?.modules.find(m => m.addr === '01');
+const firstStart = Math.min(...R.sessions.map(s => s.start));
+const totalDur = R.sessions.reduce((a, s) => a + s.duration, 0);
+const scanAge = scan?._mtime ? Math.floor((R.generated - scan._mtime) / 86400) : null;
+const km = S.dpf_km_since_regen;
+
+let h = '';
+h += `<header class="head"><div><h1>Raport diagnoză motor</h1>
+  <div class="sub">VW Golf VI · 1.6 TDI CR · ${esc(engine?.name?.match(/\(J623-(\w+)\)/)?.[1] || 'CAYC')} · ${dt(firstStart)}</div></div>
+  <div class="muted small">Generat ${dt(R.generated)}<br>din ${R.sessions.length} ${R.sessions.length === 1 ? 'sesiune' : 'sesiuni'} VCDS${scan ? ' + Auto-Scan' : ''}</div></header>`;
+
+h += `<div class="card hero"><div class="v-icon ${vcls}">${ICON[vcls]}</div><div>
+  <div class="t">${worst === 3 ? 'Sunt probleme care trebuie rezolvate' : worst === 2 ? 'Motorul funcționează corect, cu un punct de urmărit' : 'Motorul funcționează corect'}</div>
+  <div class="s">${nBad ? `${nBad} problem${nBad > 1 ? 'e' : 'ă'} · ` : ''}${nWarn ? `${nWarn} avertizăr${nWarn > 1 ? 'i' : 'e'} · ` : ''}${F.filter(f => f.sev === 'ok').length} verificări în regulă · ${faults.length ? faults.length + ' cod(uri) de eroare memorate' : 'fără coduri de eroare'}</div></div></div>`;
+
+h += `<h2>Mașina</h2><div class="facts">
+  <div class="fact"><div class="k">Număr șasiu (VIN)</div><div class="v">${esc(scan?.vin || '—')}</div></div>
+  <div class="fact"><div class="k">Motor</div><div class="v">${esc(engine?.component || '1.6 TDI')}</div></div>
+  <div class="fact"><div class="k">Modul motor</div><div class="v">${esc(engine?.name || '—')}</div></div>
+  <div class="fact"><div class="k">Kilometraj (la Auto-Scan)</div><div class="v">${scan?.km ? fmt(scan.km) + ' km' : '—'}</div></div>
+  <div class="fact"><div class="k">Date înregistrate</div><div class="v">${dur(totalDur)} · ${R.sessions.reduce((a, s) => a + s.rows, 0)} citiri</div></div>
+  ${km ? `<div class="fact"><div class="k">Distanță în timpul logării</div><div class="v">${fmt(km.stats.max - km.stats.min, 1)} km</div></div>` : ''}
+</div>`;
+
+h += `<h2>Concluzii</h2><div class="finds">${F.map(f => `<div class="find ${f.sev}"><span class="ic ${f.sev}">${ICON[f.sev]}</span>
+  <div><b>${esc(f.title)}</b><span class="tx">${esc(f.text)}</span></div></div>`).join('')}
+  ${faults.length ? `<div class="find ${fWorst === 3 ? 'bad' : fWorst === 2 ? 'warn' : 'info'}"><span class="ic ${fWorst === 3 ? 'bad' : fWorst === 2 ? 'warn' : 'info'}">${ICON[fWorst === 3 ? 'bad' : fWorst === 2 ? 'warn' : 'info']}</span>
+    <div><b>${faults.length} cod(uri) de eroare în Auto-Scan</b><span class="tx">Detalii mai jos, la „Coduri de eroare”.</span></div></div>` : ''}
+</div>`;
+
+// sesiuni
+h += `<h2>Ce s-a înregistrat</h2><div class="sessions">${R.sessions.map((s, i) => {
+  const ok = s.columns.filter(c => c.pid).length;
+  return `<div class="card sess"><b>Sesiunea ${i + 1}</b> <span class="muted">· ${clock(s.start)}–${clock(s.start + s.duration)} · ${dur(s.duration)} · ${s.rows} rânduri</span>
+    <div class="small muted">${esc(s.file)} · ${ok}/${s.columns.length} valori recunoscute</div>
+    <ul class="cols">${s.columns.map(c => `<li class="${c.pid ? '' : 'no'}">${esc(c.pid ? P[c.pid]?.name || c.name : c.name)}${c.unit ? ` <span class="muted">(${esc(c.unit)})</span>` : ''}</li>`).join('')}</ul>
+    ${s.invalid ? `<div class="note">${s.invalid} citiri invalide eliminate (ECU-ul a trimis 0 sau șiruri de biți în locul unor valori, deși motorul mergea – se întâmplă când VCDS pierde sesiunea; nu e un defect al mașinii).</div>` : ''}
+  </div>`;
+}).join('')}</div>`;
+
+// valori pe grupe
+h += `<h2>Valori măsurate</h2><p class="muted">Fiecare grafic arată toată înregistrarea; zonele colorate sunt pragurile de referință (verde = normal, portocaliu = atenție, roșu = problemă). Treci cu mouse-ul peste grafic pentru valori.</p>`;
+const charts = [];
+for (const g of GROUPS) {
+  const ids = PARAMS.filter(p => p.group === g.id && S[p.id] && !(p.id.endsWith('_spec') && S[p.id.replace('_spec', '_actual')])).map(p => p.id);
+  if (!ids.length) continue;
+  h += `<h3>${esc(g.name)}</h3><div class="grid">`;
+  for (const id of ids) {
+    const p = P[id], s = S[id], st = s.stats;
+    const isSpecOnly = id.endsWith('_spec');
+    const b = evalBands(p, st.last);
+    const sev = p.bool ? b.s : b.s;
+    const unit = s.u || p.unit || '';
+    const pairId = p.pair && S[p.pair] ? p.pair : null;
+    const val = p.bool ? p.bool[st.last >= 0.5 ? 1 : 0] : fmt(st.last, p.dec);
+    h += `<div class="metric ${sev}">
+      <div class="m-head"><span class="m-name">${esc(p.name)}${isSpecOnly ? ' <span class="muted">(doar valoarea cerută)</span>' : ''}</span><span class="pill ${sev}">${LABEL[sev]}</span></div>
+      <div class="m-val">${val}${p.bool ? '' : `<span class="u">${esc(unit)}</span>`}</div>
+      <div class="m-stats"><span>ultima</span><span>min <b>${fmt(st.min, p.dec)}</b></span><span>medie <b>${fmt(st.avg, p.dec)}</b></span><span>max <b>${fmt(st.max, p.dec)}</b></span><span>${st.n} citiri</span></div>
+      <div class="chart" id="c-${id}"></div>
+      ${pairId ? `<div class="legend"><span><i style="border-color:var(--ink)"></i>Real</span><span><i style="border-color:var(--info);border-top-style:dashed"></i>Cerut de ECU</span></div>` : ''}
+      <div class="m-text">${esc(b.t)}</div>
+    </div>`;
+    charts.push({ id, pairId });
+  }
+  h += `</div>`;
+}
+
+// extra
+const ex = Object.entries(R.extras || {});
+if (ex.length) {
+  h += `<h3>Alte valori înregistrate (fără praguri de referință)</h3><div class="card" style="padding:0"><table><tr><th>Valoare</th><th>Min</th><th>Medie</th><th>Max</th><th>Unitate</th></tr>
+  ${ex.map(([n, e]) => `<tr><td>${esc(n)}</td><td>${fmt(e.min, 1)}</td><td>${fmt(e.avg, 1)}</td><td>${fmt(e.max, 1)}</td><td>${esc(e.u)}</td></tr>`).join('')}</table></div>`;
+}
+
+// erori
+h += `<h2>Coduri de eroare</h2>`;
+if (!scan) h += `<p class="muted">Nu există niciun raport Auto-Scan salvat.</p>`;
+else {
+  h += `<p class="muted">Din Auto-Scan-ul VCDS ${esc(scan.file)} · ${scan.modules.length} module scanate${scan.km ? ' · ' + fmt(scan.km) + ' km' : ''}</p>`;
+  if (scanAge >= 3) h += `<div class="note">Raportul Auto-Scan are ${scanAge} zile. Pentru erorile de acum rulează un Auto-Scan nou în VCDS (Auto-Scan → Start → Salvează) și generează din nou raportul.</div>`;
+  for (const m of scan.modules.filter(m => m.faults.length)) {
+    h += `<div class="mod"><div class="mod-h"><span class="addr">${esc(m.addr)}</span><span>${esc(m.name)}</span><span class="comp">${esc(m.component || '')}</span></div>
+      ${m.faults.map(f => {
+        const kmF = (f.details || []).find(([k]) => /rulaj|mileage/i.test(k))?.[1];
+        return `<div class="fault"><span class="ic ${f.severity}">${ICON[f.severity]}</span><div>
+          <b>${esc(f.title)}</b>
+          <div class="codes"><code>${esc(f.code)}</code>${f.pcode ? `<code>${esc(f.pcode)}</code>` : ''}<span class="pill ${f.severity}">${LABEL[f.severity]}</span>
+            ${f.intermittent ? '<span class="chip">intermitent</span>' : ''}${kmF ? `<span class="chip">apărut la ${esc(kmF)}</span>` : ''}</div>
+          <div class="muted small">VCDS: ${esc(f.text)}${f.symptom ? ' – ' + esc(f.symptom) : ''}</div>
+          <div class="tx">${esc(f.advice)}</div></div></div>`;
+      }).join('')}</div>`;
+  }
+  const okm = scan.modules.filter(m => !m.faults.length);
+  if (okm.length) h += `<div class="card small">✓ Fără erori: ${okm.map(m => `<b>${esc(m.addr)}</b> ${esc(m.name)}`).join(' · ')}</div>`;
+}
+
+// ce lipseste
+const missing = PARAMS.filter(p => !S[p.id] && !p.id.endsWith('_spec'));
+h += `<h2>Ce nu s-a verificat încă</h2><p class="muted">Aceste valori nu au fost în log-uri. Pentru un diagnostic complet, logează-le data viitoare:</p>
+  <div class="missing">${missing.map(p => `<span class="chip">${esc(p.name)}</span>`).join('')}</div>`;
+
+h += `<h2>Pașii următori</h2><div class="todo">
+  <div class="card"><b>1. Injectoare</b> <span class="muted">– la ralanti, motor cald (≥ 80 °C)</span><ol>
+    <li>Turație, temperatură antigel</li><li>Abatere cantitate injectată cil. 1–4</li><li>Cantitate injectată</li>
+    <li>Presiune rampă – prescrisă și reală</li><li>Temperatură combustibil, tensiune baterie</li></ol></div>
+  <div class="card"><b>2. Drum de 20 min</b> <span class="muted">– motor la temperatură</span><ol>
+    <li>Turație, temperatură antigel</li><li>Presiune supraîncărcare – prescrisă și măsurată</li>
+    <li>Presiune rampă – prescrisă și <b>reală</b></li><li>Masă aer – prescrisă și reală</li>
+    <li>Funingine calculată și măsurată, diferență de presiune DPF</li><li>Temperatură gaze înainte de filtru</li></ol></div>
+  <div class="card"><b>3. Auto-Scan nou</b><ol>
+    <li>VCDS → Auto-Scan → Start → Salvează</li><li>Generează din nou raportul: <code>python report.py</code></li></ol>
+    <p class="small muted">Discută la service despre cenușa din filtru (${fmt(S.dpf_ash?.stats.last, 1)} g) și cere limita exactă din ECU.</p></div>
+</div>`;
+
+h += `<footer>Pragurile de referință sunt orientative pentru motorul 1.6 TDI CR (CAYC), din documentația de service și experiența practică; limitele exacte sunt în ECU.
+  Raportul interpretează date citite cu VCDS și nu înlocuiește un diagnostic la service.</footer>`;
+document.getElementById('app').innerHTML = h;
+
+// ---------------- grafice
+function drawChart({ id, pairId }) {
+  const box = document.getElementById('c-' + id);
+  const p = P[id], s = S[id];
+  const series = [{ pts: s.pts, color: 'var(--ink)', name: 'Real' }];
+  if (pairId) series.push({ pts: S[pairId].pts, color: 'var(--info)', name: 'Cerut', dash: '5 4' });
+  const all = series.flatMap(x => x.pts);
+  const W = 600, H = 130, L = 44, Rr = 6, T = 6, B = 20, w = W - L - Rr, hh = H - T - B;
+  const t0 = Math.min(...all.map(x => x[0])), t1 = Math.max(...all.map(x => x[0]));
+  let lo = Math.min(...all.map(x => x[1])), hi = Math.max(...all.map(x => x[1]));
+  if (p.abs) { const m = Math.max(Math.abs(lo), Math.abs(hi), 2); lo = -m; hi = m; }
+  const pad = (hi - lo) * 0.1 || Math.abs(hi) * 0.1 || 1; lo -= pad; hi += pad;
+  if (p.min >= 0 && lo < 0 && Math.min(...all.map(x => x[1])) >= 0) lo = 0;
+  const X = t => L + (t - t0) / ((t1 - t0) || 1) * w, Y = v => T + hh - (v - lo) / (hi - lo) * hh;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(p.name)}">`;
+  // benzi
+  const band = (a, b, sv) => { a = Math.max(a, lo); b = Math.min(b, hi); if (b > a) svg += `<rect x="${L}" y="${Y(b)}" width="${w}" height="${Y(a) - Y(b)}" fill="var(--${sv})" opacity=".10"/>`; };
+  if (p.abs) { let pv = 0; for (const b of p.bands) { const to = b.to ?? hi; band(pv, to, b.s); band(-to, -pv, b.s); pv = to; } }
+  else { let pv = -1e9; for (const b of p.bands) { const to = b.to ?? 1e9; if (b.s !== 'info' || p.bands.length > 1) band(pv, to, b.s); pv = to; } }
+  // grilă
+  for (let i = 0; i <= 3; i++) {
+    const v = lo + (hi - lo) * i / 3, y = Y(v);
+    svg += `<line x1="${L}" x2="${L + w}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    svg += `<text x="${L - 5}" y="${y + 3}" text-anchor="end" font-size="10" fill="var(--muted)">${fmt(v, Math.abs(hi - lo) < 10 ? 1 : 0)}</text>`;
+  }
+  for (let i = 0; i <= 4; i++) { const t = t0 + (t1 - t0) * i / 4; svg += `<text x="${X(t)}" y="${H - 5}" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}" font-size="10" fill="var(--muted)">${clock(t)}</text>`; }
+  // linii (rupte la pauze > 90 s)
+  for (const sr of series) {
+    let d = '', prev = null;
+    for (const [t, v] of sr.pts) { d += (prev === null || t - prev > 90 ? 'M' : 'L') + X(t).toFixed(1) + ' ' + Y(v).toFixed(1) + ' '; prev = t; }
+    svg += `<path d="${d}" fill="none" stroke="${sr.color}" stroke-width="1.8" ${sr.dash ? `stroke-dasharray="${sr.dash}"` : ''} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+  }
+  svg += `<line class="cross" x1="0" x2="0" y1="${T}" y2="${T + hh}" stroke="var(--muted)" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/></svg><div class="tip" hidden></div>`;
+  box.innerHTML = svg;
+  const el = box.querySelector('svg'), tip = box.querySelector('.tip'), cross = box.querySelector('.cross');
+  el.addEventListener('mousemove', e => {
+    const r = el.getBoundingClientRect();
+    const sx = (e.clientX - r.left) / r.width * W;
+    if (sx < L) { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); return; }
+    const t = t0 + (sx - L) / w * (t1 - t0);
+    const lines = series.map(sr => {
+      let best = null; for (const pt of sr.pts) if (!best || Math.abs(pt[0] - t) < Math.abs(best[0] - t)) best = pt;
+      return best && Math.abs(best[0] - t) < 30 ? `${series.length > 1 ? sr.name + ': ' : ''}<b>${fmt(best[1], p.dec)}</b> ${esc(s.u || p.unit || '')}` : null;
+    }).filter(Boolean);
+    if (!lines.length) { tip.hidden = true; return; }
+    cross.setAttribute('x1', sx); cross.setAttribute('x2', sx); cross.setAttribute('visibility', 'visible');
+    tip.hidden = false; tip.innerHTML = `<span style="color:var(--muted)">${new Date(t * 1000).toLocaleTimeString('ro-RO')}</span> · ${lines.join(' · ')}`;
+    tip.style.left = Math.min(e.clientX - r.left + 10, r.width - tip.offsetWidth - 4) + 'px';
+  });
+  el.addEventListener('mouseleave', () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
+}
+charts.forEach(drawChart);
+</script>
+</body>
+</html>
